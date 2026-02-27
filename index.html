@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Monitor - TV Display</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Hide cursor after inactivity */
+        body.hide-cursor,
+        body.hide-cursor * {
+            cursor: none !important;
+        }
+
+        /* Animations */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        @keyframes glow {
+
+            0%,
+            100% {
+                box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 0 40px rgba(59, 130, 246, 0.8);
+            }
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.8s ease-out;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        .glow {
+            animation: glow 3s infinite;
+        }
+
+        /* Status Colors */
+        .status-excellent {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        .status-good {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        }
+
+        .status-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+
+        .status-critical {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        /* Card Styles */
+        .kpi-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(59, 130, 246, 0.3);
+            border-radius: 20px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: scale(1.05);
+            border-color: rgba(59, 130, 246, 0.6);
+        }
+
+        .production-row {
+            background: rgba(30, 41, 59, 0.6);
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .production-row:hover {
+            background: rgba(59, 130, 246, 0.2);
+            transform: translateX(5px);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 41, 59, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(59, 130, 246, 0.5);
+            border-radius: 4px;
+        }
+
+        /* Loading */
+        .loading-spinner {
+            border: 4px solid rgba(59, 130, 246, 0.2);
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Gradient Text */
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Performance Bar */
+        .performance-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(30, 41, 59, 0.5);
+            overflow: hidden;
+        }
+
+        .performance-fill {
+            height: 100%;
+            transition: width 1s ease;
+        }
+    </style>
+</head>
+
+<body class="p-6">
+    <!-- Header -->
+    <header class="glass-card p-6 mb-6 animate-fade-in flex flex-row items-center justify-between flex-shrink-0">
+        <div class="flex items-center gap-6">
+            <!-- Logo Container with background for better visibility -->
+            <div class="bg-white/90 p-3 rounded-xl shadow-lg backdrop-blur-sm">
+                <img src="./logo.png" alt="Company Logo" class="h-16 w-auto object-contain">
+            </div>
+            <div>
+                <h1 class="text-5xl font-black text-white tracking-tight drop-shadow-lg mb-1">
+                    PRODUCTION MONITOR
+                </h1>
+                <p class="text-blue-300 text-xl font-medium tracking-wider">REALTIME DASHBOARD</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <div id="clock" class="text-6xl font-black text-white tabular-nums tracking-tight drop-shadow-lg"
+                style="font-family: 'JetBrains Mono', monospace;">
+                00:00:00
+            </div>
+            <div id="date" class="text-xl text-blue-300 font-medium uppercase tracking-widest mt-1">
+                LOADING DATE...
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading -->
+    <div id="loadingContainer" class="flex flex-col items-center justify-center" style="height: calc(100vh - 200px);">
+        <div class="loading-spinner"></div>
+        <p class="mt-4 text-2xl text-slate-400">Loading data...</p>
+    </div>
+
+    <!-- Error -->
+    <div id="errorContainer" class="hidden">
+        <div class="bg-red-900/50 border-2 border-red-500 rounded-2xl p-6">
+            <div class="flex items-center gap-4">
+                <svg class="w-12 h-12 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                        clip-rule="evenodd" />
+                </svg>
+                <div>
+                    <h3 class="text-2xl font-bold text-red-400">System Error</h3>
+                    <p id="errorMessage" class="text-lg text-red-300 mt-1"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="mainContent" class="hidden flex-grow flex flex-col min-h-0">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-4 gap-6 mb-6 animate-slide-in flex-shrink-0">
+            <!-- Total Plan -->
+            <div class="kpi-card glow">
+                <div class="flex items-center gap-4 mb-3">
+                    <div class="p-4 bg-blue-500/20 rounded-2xl">
+                        <svg class="w-10 h-10 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-400 text-lg font-semibold">PLAN</p>
+                        <p id="totalPlan" class="text-5xl font-black text-white">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Actual -->
+            <div class="kpi-card glow">
+                <div class="flex items-center gap-4 mb-3">
+                    <div class="p-4 bg-green-500/20 rounded-2xl">
+                        <svg class="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-400 text-lg font-semibold">ACTUAL</p>
+                        <p id="totalAct" class="text-5xl font-black text-white">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance -->
+            <div class="kpi-card glow">
+                <div class="flex items-center gap-4 mb-3">
+                    <div class="p-4 bg-purple-500/20 rounded-2xl">
+                        <svg class="w-10 h-10 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-400 text-lg font-semibold">PERFORMANCE</p>
+                        <p id="avgPerformance" class="text-5xl font-black text-white">0%</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total NG -->
+            <div class="kpi-card glow">
+                <div class="flex items-center gap-4 mb-3">
+                    <div class="p-4 bg-red-500/20 rounded-2xl">
+                        <svg class="w-10 h-10 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-400 text-lg font-semibold">TOTAL NG</p>
+                        <p id="totalNG" class="text-5xl font-black text-white">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Production Lines Table -->
+        <div
+            class="bg-slate-900/50 backdrop-blur-lg rounded-2xl border-2 border-blue-500/30 overflow-hidden animate-slide-in flex flex-col flex-grow min-h-0">
+            <div class="bg-gradient-to-r from-blue-900 to-blue-700 px-6 py-4 flex-shrink-0 z-10 relative shadow-lg">
+                <h2 class="text-2xl font-bold text-white">PRODUCTION LINES STATUS</h2>
+            </div>
+
+            <!-- Table Container with hidden scrollbar -->
+            <div id="tableContainer" class="overflow-y-hidden flex-grow relative">
+                <table class="w-full">
+                    <thead class="bg-slate-800/90 sticky top-0 z-10 shadow-md">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-sm font-bold text-blue-300 uppercase">Product Name</th>
+                            <th class="px-6 py-4 text-right text-sm font-bold text-blue-300 uppercase">Plan</th>
+                            <th class="px-6 py-4 text-right text-sm font-bold text-blue-300 uppercase">Actual</th>
+                            <th class="px-6 py-4 text-center text-sm font-bold text-blue-300 uppercase">Performance</th>
+                            <th class="px-6 py-4 text-right text-sm font-bold text-blue-300 uppercase">NG</th>
+                            <th class="px-6 py-4 text-right text-sm font-bold text-blue-300 uppercase">UPH</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-700/50">
+                        <!-- Data will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://script.googleusercontent.com/macros/echo?user_content_key=AehSKLjcxidMU1zFpfpc62ZkMaKyecJo_ZUV6Ak43NACLA3PqvMmEn6gbA2uKFvj5IABtNV0VFORKWrt3JqUGxB45ainVYzJfC7bNE0FhgX6K1gUZgWk325MCGimacopTJI0tGzZ5F4UdGVk8XY7Z0WW__jRBlYA2KaZCacJkFBW3E8UgwiX1fD5Qm8IyqQ5Z6tHsHzCuRdMDvaBOSs8_425hAET2rbQ5Wl5SfLVzEOWq0bYCTL8P8dsorOd8HMfZ8H4ePSNRieuSie9POqZYPtFnbi4IgQCNA&lib=MSfIBFJcNyzDES5aoVdGmJdju1oshl-_4';
+        const REFRESH_INTERVAL = 30000; // 30 seconds
+
+        function formatValue(value) {
+            if (value === null || value === undefined || value === 0 || value === '') {
+                return '-';
+            }
+            return value;
+        }
+
+        function formatNumber(value, decimals = 2) {
+            if (value === null || value === undefined || value === 0 || value === '') {
+                return '-';
+            }
+            return Number(value).toFixed(decimals);
+        }
+
+        function getStatusClass(actPercent) {
+            if (actPercent >= 100) return 'status-excellent';
+            if (actPercent >= 80) return 'status-good';
+            if (actPercent >= 60) return 'status-warning';
+            return 'status-critical';
+        }
+
+        function calculateActPercent(act, plan) {
+            if (!plan || plan === 0) return 0;
+            return (act / plan) * 100;
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error(\`HTTP error! status: \${response.status}\`);
+                }
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                throw new Error(\`Cannot fetch data: \${error.message}\`);
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('th-TH', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            const clockEl = document.getElementById('clock');
+            if (clockEl) clockEl.textContent = timeString;
+
+            // Update Date (English Format: WEDNESDAY, 14 JANUARY 2026)
+            const dateString = now.toLocaleDateString('en-US', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).toUpperCase();
+
+            const dateEl = document.getElementById('date');
+            if (dateEl) dateEl.textContent = dateString;
+        }
+
+        function updateSummary(data) {
+            let totalPlan = 0;
+            let totalAct = 0;
+            let totalNG = 0;
+            let validRecords = 0;
+
+            data.forEach(item => {
+                const plan = Number(item.Plan) || 0;
+                const act = Number(item.Act) || 0;
+                const ng = Number(item.Sum_NG) || 0;
+                totalPlan += plan;
+                totalAct += act;
+                totalNG += ng;
+                if (plan > 0) validRecords++;
+            });
+
+            const avgPerformance = validRecords > 0 ? (totalAct / totalPlan) * 100 : 0;
+
+            document.getElementById('totalPlan').textContent = totalPlan.toLocaleString();
+            document.getElementById('totalAct').textContent = totalAct.toLocaleString();
+            document.getElementById('avgPerformance').textContent = avgPerformance.toFixed(1) + '%';
+            document.getElementById('totalNG').textContent = totalNG.toLocaleString();
+        }
+
+        function renderTable(data) {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+
+            // Sort by performance (lowest first to highlight problems)
+            const sortedData = [...data]
+                .filter(item => item.Plan > 0)
+                .sort((a, b) => {
+                    const perfA = calculateActPercent(Number(a.Act) || 0, Number(a.Plan) || 0);
+                    const perfB = calculateActPercent(Number(b.Act) || 0, Number(b.Plan) || 0);
+                    return perfA - perfB;
+                });
+
+            sortedData.forEach(item => {
+                const plan = Number(item.Plan) || 0;
+                const act = Number(item.Act) || 0;
+                const actPercent = calculateActPercent(act, plan);
+                const statusClass = getStatusClass(actPercent);
+
+                const row = document.createElement('tr');
+                row.className = 'production-row';
+                row.style.borderLeftColor = actPercent >= 100 ? '#10b981' : actPercent >= 80 ? '#3b82f6' : actPercent >= 60 ? '#f59e0b' : '#ef4444';
+
+                row.innerHTML = \`
+                    <td class="px-6 py-4">
+                        <div class="text-lg font-bold text-white">\${formatValue(item.Name)}</div>
+                        <div class="text-sm text-slate-400">\${formatValue(item.Part)}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="text-2xl font-bold text-white">\${formatValue(plan)}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="text-2xl font-bold text-green-400">\${act > 0 ? formatNumber(act, 0) : '-'}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-col items-center gap-2">
+                            <span class="\${statusClass} px-6 py-2 rounded-full text-white text-xl font-black min-w-[120px] text-center">
+                                \${plan > 0 ? formatNumber(actPercent, 1) + '%' : '-'}
+                            </span>
+                            <div class="performance-bar w-full">
+                                <div class="performance-fill \${statusClass}" style="width: \${Math.min(actPercent, 100)}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="text-xl font-bold \${item.Sum_NG > 0 ? 'text-red-400' : 'text-slate-500'}">\${formatValue(item.Sum_NG)}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="text-xl font-bold text-purple-400">\${formatNumber(item.UPH, 0)}</div>
+                    </td>
+                \`;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function showError(message) {
+            document.getElementById('loadingContainer').classList.add('hidden');
+            document.getElementById('mainContent').classList.add('hidden');
+            document.getElementById('errorContainer').classList.remove('hidden');
+            document.getElementById('errorMessage').textContent = message;
+        }
+
+        function hideError() {
+            document.getElementById('errorContainer').classList.add('hidden');
+        }
+
+        let scrollAnimationId = null;
+        let isScrollPaused = false;
+        let scrollDirection = 1; // 1 = down, -1 = up
+        let scrollPosition = 0;
+        let isPausedAtBoundary = false;
+        let hoverPaused = false;
+
+        // --- Scroll Config ---
+        const SCROLL_SPEED = 0.6;       // Pixels per frame (~36px/s at 60fps) – slow & readable
+        const PAUSE_AT_BOUNDARY = 3000;  // ms to pause at top/bottom before reversing
+        const EASE_ZONE = 150;           // px zone for ease-in/out near boundaries
+
+        function easeMultiplier(container) {
+            const maxScroll = container.scrollHeight - container.clientHeight;
+            if (maxScroll <= 0) return 1;
+
+            const pos = container.scrollTop;
+            let multiplier = 1;
+
+            if (scrollDirection === 1) {
+                // Scrolling down — ease-out near bottom
+                const distToBottom = maxScroll - pos;
+                if (distToBottom < EASE_ZONE) {
+                    multiplier = Math.max(0.15, distToBottom / EASE_ZONE);
+                }
+                // Ease-in near top when just started
+                if (pos < EASE_ZONE) {
+                    multiplier = Math.max(0.15, pos / EASE_ZONE);
+                }
+            } else {
+                // Scrolling up — ease-out near top
+                if (pos < EASE_ZONE) {
+                    multiplier = Math.max(0.15, pos / EASE_ZONE);
+                }
+                // Ease-in when just reversed from bottom
+                const distToBottom = maxScroll - pos;
+                if (distToBottom < EASE_ZONE) {
+                    multiplier = Math.max(0.15, distToBottom / EASE_ZONE);
+                }
+            }
+
+            return multiplier;
+        }
+
+        function smoothScroll(timestamp) {
+            const container = document.getElementById('tableContainer');
+            if (!container) return;
+
+            if (!hoverPaused && !isPausedAtBoundary) {
+                const maxScroll = container.scrollHeight - container.clientHeight;
+                if (maxScroll > 0) {
+                    const ease = easeMultiplier(container);
+                    scrollPosition += SCROLL_SPEED * scrollDirection * ease;
+                    scrollPosition = Math.max(0, Math.min(scrollPosition, maxScroll));
+                    container.scrollTop = scrollPosition;
+
+                    // Check boundaries
+                    if (scrollDirection === 1 && scrollPosition >= maxScroll - 0.5) {
+                        isPausedAtBoundary = true;
+                        setTimeout(() => {
+                            scrollDirection = -1;
+                            isPausedAtBoundary = false;
+                        }, PAUSE_AT_BOUNDARY);
+                    } else if (scrollDirection === -1 && scrollPosition <= 0.5) {
+                        isPausedAtBoundary = true;
+                        setTimeout(() => {
+                            scrollDirection = 1;
+                            isPausedAtBoundary = false;
+                        }, PAUSE_AT_BOUNDARY);
+                    }
+                }
+            }
+
+            scrollAnimationId = requestAnimationFrame(smoothScroll);
+        }
+
+        function startAutoScroll() {
+            const container = document.getElementById('tableContainer');
+            if (!container) return;
+
+            stopAutoScroll();
+
+            // Check if scrolling is needed
+            if (container.scrollHeight <= container.clientHeight) return;
+
+            scrollPosition = container.scrollTop;
+            scrollDirection = 1;
+            isPausedAtBoundary = false;
+            hoverPaused = false;
+
+            scrollAnimationId = requestAnimationFrame(smoothScroll);
+
+            // Pause on hover
+            container.addEventListener('mouseenter', () => { hoverPaused = true; });
+            container.addEventListener('mouseleave', () => { hoverPaused = false; });
+        }
+
+        function stopAutoScroll() {
+            if (scrollAnimationId) {
+                cancelAnimationFrame(scrollAnimationId);
+                scrollAnimationId = null;
+            }
+        }
+
+        async function loadData() {
+            try {
+                hideError();
+                const response = await fetchData();
+
+                if (!response || !response.data || !Array.isArray(response.data)) {
+                    throw new Error('Invalid data format');
+                }
+
+                // Filter TEST data
+                const filteredData = response.data.filter(item => {
+                    const name = (item.Name || '').toUpperCase();
+                    const num = (item.Num || '').toUpperCase();
+                    return !name.includes('TEST') && num !== 'A';
+                });
+
+                document.getElementById('loadingContainer').classList.add('hidden');
+                document.getElementById('mainContent').classList.remove('hidden');
+
+                // mainContent uses CSS flex-grow to fill remaining space automatically
+
+                updateSummary(filteredData);
+                renderTable(filteredData);
+
+                // Construct auto scroll after rendering
+                setTimeout(startAutoScroll, 1000);
+
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function startAutoRefresh() {
+            setInterval(loadData, REFRESH_INTERVAL);
+        }
+
+        // Update clock every second
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Auto-hide cursor after inactivity
+        let cursorTimeout;
+        const CURSOR_HIDE_DELAY = 3000; // 3 seconds
+
+        function hideCursor() {
+            document.body.classList.add('hide-cursor');
+        }
+
+        function showCursor() {
+            document.body.classList.remove('hide-cursor');
+            clearTimeout(cursorTimeout);
+            cursorTimeout = setTimeout(hideCursor, CURSOR_HIDE_DELAY);
+        }
+
+        document.addEventListener('mousemove', showCursor);
+        document.addEventListener('mousedown', showCursor);
+        cursorTimeout = setTimeout(hideCursor, CURSOR_HIDE_DELAY);
+
+        // Initial load
+        loadData();
+        startAutoRefresh();
+
+        // Fullscreen on F11 or double-click
+        document.addEventListener('dblclick', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+    </script>
+</body>
+
+</html>
