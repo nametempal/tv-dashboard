@@ -359,12 +359,12 @@
             try {
                 const response = await fetch(API_URL);
                 if (!response.ok) {
-                    throw new Error(\`HTTP error! status: \${response.status}\`);
+                    throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const data = await response.json();
                 return data;
             } catch (error) {
-                throw new Error(\`Cannot fetch data: \${error.message}\`);
+                throw new Error(`Cannot fetch data: ${error.message}`);
             }
         }
 
@@ -438,34 +438,34 @@
                 row.className = 'production-row';
                 row.style.borderLeftColor = actPercent >= 100 ? '#10b981' : actPercent >= 80 ? '#3b82f6' : actPercent >= 60 ? '#f59e0b' : '#ef4444';
 
-                row.innerHTML = \`
+                row.innerHTML = `
                     <td class="px-6 py-4">
-                        <div class="text-lg font-bold text-white">\${formatValue(item.Name)}</div>
-                        <div class="text-sm text-slate-400">\${formatValue(item.Part)}</div>
+                        <div class="text-lg font-bold text-white">${formatValue(item.Name)}</div>
+                        <div class="text-sm text-slate-400">${formatValue(item.Part)}</div>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <div class="text-2xl font-bold text-white">\${formatValue(plan)}</div>
+                        <div class="text-2xl font-bold text-white">${formatValue(plan)}</div>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <div class="text-2xl font-bold text-green-400">\${act > 0 ? formatNumber(act, 0) : '-'}</div>
+                        <div class="text-2xl font-bold text-green-400">${act > 0 ? formatNumber(act, 0) : '-'}</div>
                     </td>
                     <td class="px-6 py-4">
                         <div class="flex flex-col items-center gap-2">
-                            <span class="\${statusClass} px-6 py-2 rounded-full text-white text-xl font-black min-w-[120px] text-center">
-                                \${plan > 0 ? formatNumber(actPercent, 1) + '%' : '-'}
+                            <span class="${statusClass} px-6 py-2 rounded-full text-white text-xl font-black min-w-[120px] text-center">
+                                ${plan > 0 ? formatNumber(actPercent, 1) + '%' : '-'}
                             </span>
                             <div class="performance-bar w-full">
-                                <div class="performance-fill \${statusClass}" style="width: \${Math.min(actPercent, 100)}%"></div>
+                                <div class="performance-fill ${statusClass}" style="width: ${Math.min(actPercent, 100)}%"></div>
                             </div>
                         </div>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <div class="text-xl font-bold \${item.Sum_NG > 0 ? 'text-red-400' : 'text-slate-500'}">\${formatValue(item.Sum_NG)}</div>
+                        <div class="text-xl font-bold ${item.Sum_NG > 0 ? 'text-red-400' : 'text-slate-500'}">${formatValue(item.Sum_NG)}</div>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <div class="text-xl font-bold text-purple-400">\${formatNumber(item.UPH, 0)}</div>
+                        <div class="text-xl font-bold text-purple-400">${formatNumber(item.UPH, 0)}</div>
                     </td>
-                \`;
+                `;
                 tableBody.appendChild(row);
             });
         }
